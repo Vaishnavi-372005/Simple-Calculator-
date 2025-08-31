@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Calculator</title>
+<style>
+  body {
+    background: #222;
+    color: #eee;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+  }
+  .calculator {
+    background: #333;
+    border-radius: 10px;
+    box-shadow: 0 0 15px #000;
+    width: 320px;
+    padding: 20px;
+  }
+  .display {
+    background: #000;
+    color: #0f0;
+    font-size: 2.5rem;
+    text-align: right;
+    padding: 15px 10px;
+    border-radius: 5px;
+    margin-bottom: 15px;
+    min-height: 50px;
+    overflow-x: auto;
+  }
+  .buttons {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+  button {
+    font-size: 1.4rem;
+    padding: 15px;
+    border-radius: 8px;
+    border: none;
+    background: #444;
+    color: #eee;
+    cursor: pointer;
+    transition: background-color 0.2s;
+  }
+  button.operator {
+    background: #f57c00;
+    color: white;
+  }
+  button.operator:hover {
+    background: #ff9800;
+  }
+  button:active {
+    background: #222;
+  }
+  button.clear {
+    background: #d32f2f;
+    color: white;
+  }
+  button.clear:hover {
+    background: #f44336;
+  }
+</style>
+</head>
+<body>
+
+<div class="calculator" tabindex="0">
+  <div class="display" id="display">0</div>
+  <div class="buttons">
+    <button class="clear" id="clear">C</button>
+    <button class="operator" data-op="/">÷</button>
+    <button class="operator" data-op="*">×</button>
+    <button class="operator" data-op="-">−</button>
+
+    <button data-num="7">7</button>
+    <button data-num="8">8</button>
+    <button data-num="9">9</button>
+    <button class="operator" data-op="+">+</button>
+
+    <button data-num="4">4</button>
+    <button data-num="5">5</button>
+    <button data-num="6">6</button>
+    <button id="equals">=</button>
+
+    <button data-num="1">1</button>
+    <button data-num="2">2</button>
+    <button data-num="3">3</button>
+    <button data-num="0" style="grid-column: span 2;">0</button>
+    <button data-num=".">.</button>
+  </div>
+</div>
+
+<script>
+  (function() {
+    const display = document.getElementById('display');
+    const buttons = document.querySelectorAll('button');
+    let currentInput = '';
+    let resultDisplayed = false;
+
+    function updateDisplay(text) {
+      display.textContent = text;
+    }
+
+    function isOperator(char) {
+      return ['+', '-', '*', '/'].includes(char);
+    }
+
+    function safeEval(exp) {
+      // Evaluate only safe expressions (digits, operators, decimal)
+      if (!/^[0-9+\-*/. ]+$/.test(exp)) return 'Error';
+      try {
+        return Function('"use strict";return (' + exp + ')')();
+      } catch {
+        return 'Error';
+      }
+    }
+
+    buttons.forEach(button => {
+      button.addEventListener('click', () => {
+        const num = button.getAttribute('data-num');
+        const op = button.getAttribute('data-op');
+
+        if (button.id === 'clear') {
+          currentInput = '';
+          updateDisplay('0');
+          resultDisplayed = false;
+          return;
+        }
+
+        if (button.id === 'equals') {
+          if (!currentInput) return;
+          let evalResult = safeEval(currentInput);
+          if (evalResult === 'Error' || evalResult === undefined) {
+            updateDisplay('Error');
+          } else {
+            updateDisplay(evalResult);
+            currentInput = evalResult.toString();
+            resultDisplayed = true;
+          }
+          return;
+        }
+
+        if (num !== null) {
+          if (resultDisplayed) {
+            // Start fresh after result if number pressed
+            if (num === '.') {
+              currentInput = '0.';
+            } else {
+              currentInput = num;
+            }
+            resultDisplayed = false;
+            updateDisplay(currentInput);
+          } else {
+            // Prevent multiple decimals in one number
+            if (num === '.') {
+              // Split by operators and check last number
+              let parts = currentInput.split(/[\+\-\*\/]/);
+              if (parts[parts.length - 1].includes('.')) return; // ignore second dot
+              if (currentInput === '' || isOperator(currentInput.slice(-1))) {
+                currentInput += '0'; // prepend 0 if dot starts a number
+              }
+            }
+            currentInput += num;
+            updateDisplay(currentInput);
+          }
+          return;
+        }
+
+        if (op !== null) {
+          if (!currentInput) return; // no operator at start
+          if (resultDisplayed) resultDisplayed = false;
+
+          // Prevent two operators in a row (except minus for negative numbers)
+          if (isOperator(currentInput.slice(-1))) {
+            // Replace last operator with new operator
+            currentInput = currentInput.slice(0, -1) + op;
+          } else {
+            currentInput += op;
+          }
+          updateDisplay(currentInput);
+        }
+      });
+    });
+
+    // Keyboard support
+    window.addEventListener('keydown', e => {
+      if (e.key >= '0' && e.key <= '9') {
+        document.querySelector(`button[data-num="${e.key}"]`).click();
+      } else if (['+', '-', '*', '/'].includes(e.key)) {
+        document.querySelector(`button[data-op="${e.key}"]`).click();
+      } else if (e.key === 'Enter' || e.key === '=') {
+        document.getElementById('equals').click();
+        e.preventDefault();
+      } else if (e.key === 'Backspace') {
+        // Delete last char
+        currentInput = currentInput.slice(0, -1);
+        if (currentInput === '') currentInput = '0';
+        updateDisplay(currentInput);
+      } else if (e.key === 'Escape') {
+        document.getElementById('clear').click();
+      } else if (e.key === '.') {
+        document.querySelector(`button[data-num="."]`).click();
+      }
+    });
+  })();
+</script>
+
+</body>
+</html>
